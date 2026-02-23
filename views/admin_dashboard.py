@@ -90,11 +90,93 @@ def render(user_role):
         chart_data.columns = ["Category", "Total Stock"]
         st.bar_chart(chart_data, x="Category", y="Total Stock")
 
-    # ── Recent Transactions ────────────────────────────────────────
+    # ── Transaction History ──────────────────────────────────────────
     st.divider()
-    st.markdown("### Recent Transactions")
-    transactions = get_transactions(limit=10)
+    st.markdown("### Transaction History")
+
+    transactions = get_transactions(limit=500)
+
     if transactions.empty:
         st.info("No transactions yet.")
     else:
-        st.dataframe(transactions, use_container_width=True, hide_index=True)
+        # Parse timestamps
+        transactions["timestamp"] = pd.to_datetime(transactions["timestamp"], errors="coerce")
+
+        # Date filter
+        from datetime import datetime, timedelta
+        today = datetime.now().date()
+
+        filter_col, download_col = st.columns([3, 1])
+
+        with filter_col:
+            date_filter = st.selectbox(
+                "Filter by",
+                ["Today", "This Week", "This Month", "All Time", "Custom Range"],
+                index=0,
+                label_visibility="collapsed",
+            )
+
+        if date_filter == "Today":
+            start_date = today
+            end_date = today
+        elif date_filter == "This Week":
+            start_date = today - timedelta(days=today.weekday())
+            end_date = today
+        elif date_filter == "This Month":
+            start_date = today.replace(day=1)
+            end_date = today
+        elif date_filter == "Custom Range":
+            range_col1, range_col2 = st.columns(2)
+            with range_col1:
+                start_date = st.date_input("From", value=today - timedelta(days=7))
+            with range_col2:
+                end_date = st.date_input("To", value=today)
+        else:
+            start_date = None
+            end_date = None
+
+        # Apply filter
+        if start_date is not None and end_date is not None:
+            filtered = transactions[
+                (transactions["timestamp"].dt.date >= start_date) &
+                (transactions["timestamp"].dt.date <= end_date)
+            ]
+        else:
+            filtered = transactions
+
+        # Sort most recent first
+        filtered = filtered.sort_values("timestamp", ascending=False).reset_index(drop=True)
+
+        # Show count
+        st.caption(f"Showing {len(filtered)} transaction(s)")
+
+        if filtered.empty:
+            st.info("No transactions for the selected period.")
+        else:
+            # Format for display
+            display_txn = filtered.copy()
+            display_txn["timestamp"] = display_txn["timestamp"].dt.strftime("%Y-%m-%d %H:%M")
+
+            st.dataframe(
+                display_txn,
+                use_container_width=True,
+                hide_index=True,
+                column_config={
+                    "timestamp": st.column_config.TextColumn("Time", width="medium"),
+                    "item_id": st.column_config.NumberColumn("ID", width="small"),
+                    "item_name": st.column_config.TextColumn("Item", width="medium"),
+                    "change": st.column_config.TextColumn("Change", width="small"),
+                    "notes": st.column_config.TextColumn("Notes", width="medium"),
+                }
+            )
+
+            # CSV Download
+            with download_col:
+                csv = display_txn.to_csv(index=False).encode("utf-8")
+                st.download_button(
+                    "Download CSV",
+                    csv,
+                    f"transactions_{today.strftime('%Y%m%d')}.csv",
+                    "text/csv",
+                    use_container_width=True,
+                )
