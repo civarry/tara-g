@@ -148,54 +148,64 @@ if not st.session_state.get("authentication_status"):
     # Login page — centered card layout
     st.markdown("""
     <style>
-        /* Center and style the login form */
+        /* Login form card — centered, wider */
         [data-testid="stForm"] {
-            max-width: 500px;
-            margin: 0 auto;
-            background: #1A1D23;
-            border: 1px solid #444;
-            border-radius: 12px;
-            padding: 2.5rem;
+            max-width: 480px !important;
+            margin: 0 auto !important;
+            background: #1A1D23 !important;
+            border: 1px solid #444 !important;
+            border-radius: 12px !important;
+            padding: 2rem 2.5rem !important;
         }
         /* Hide default "Login" header from authenticator */
         [data-testid="stForm"] h2,
         [data-testid="stForm"] h1,
         [data-testid="stForm"] h3 {
-            display: none;
+            display: none !important;
         }
-        /* Input fields — full width with visible borders */
-        [data-testid="stForm"] [data-testid="stTextInput"] {
+        /* Force ALL elements inside the form to full width */
+        [data-testid="stForm"] > div,
+        [data-testid="stForm"] [data-testid="stTextInput"],
+        [data-testid="stForm"] [data-testid="stTextInput"] > div,
+        [data-testid="stForm"] [data-testid="stTextInput"] > div > div,
+        [data-testid="stForm"] [data-baseweb="input"],
+        [data-testid="stForm"] .stTextInput,
+        [data-testid="stForm"] .stTextInput > div,
+        [data-testid="stForm"] .stButton {
             width: 100% !important;
+            min-width: 100% !important;
         }
+        /* Input styling */
         [data-testid="stForm"] [data-baseweb="input"] {
             border: 1px solid #555 !important;
             border-radius: 6px !important;
             background: #252830 !important;
-            width: 100% !important;
         }
         [data-testid="stForm"] input {
             padding: 0.75rem !important;
             font-size: 1rem !important;
+            width: 100% !important;
         }
         [data-testid="stForm"] [data-baseweb="input"]:focus-within {
             border-color: #FF6B35 !important;
             box-shadow: 0 0 0 1px #FF6B35 !important;
         }
-        /* Style login button */
+        /* Login button */
         [data-testid="stForm"] .stButton > button {
-            width: 100%;
-            background: #FF6B35;
-            color: white;
-            border: none;
-            padding: 0.75rem;
-            font-size: 1.05rem;
-            font-weight: 600;
-            margin-top: 0.75rem;
-            border-radius: 8px;
+            width: 100% !important;
+            background: #FF6B35 !important;
+            color: white !important;
+            border: none !important;
+            padding: 0.75rem !important;
+            font-size: 1.05rem !important;
+            font-weight: 600 !important;
+            margin-top: 0.5rem !important;
+            border-radius: 8px !important;
         }
         [data-testid="stForm"] .stButton > button:hover {
-            background: #e55a28;
+            background: #e55a28 !important;
         }
+        /* Title and subtitle */
         .login-title {
             text-align: center;
             margin-top: 12vh;
