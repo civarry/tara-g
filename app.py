@@ -1,10 +1,9 @@
 """
 Inventory System — Main Application Entry Point
-Streamlit app with authentication and tab-based navigation.
+Streamlit app with custom authentication and tab-based navigation.
 """
 
 import streamlit as st
-import streamlit_authenticator as stauth
 from views import staff_transactions, admin_dashboard, master_list
 
 # ── Page Config ────────────────────────────────────────────────────
@@ -53,7 +52,7 @@ st.markdown("""
         font-size: 2rem;
     }
 
-    /* Tab styling — larger & bolder for POS feel, centered */
+    /* Tab styling — centered */
     .stTabs [data-baseweb="tab-list"] {
         gap: 0;
         background: #1A1D23;
@@ -88,12 +87,6 @@ st.markdown("""
     }
 
     /* Top bar */
-    .top-bar {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 0.5rem;
-    }
     .top-bar-left {
         font-size: 1.3rem;
         font-weight: 700;
@@ -121,136 +114,112 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 
-# ── Authentication Config (read from secrets.toml) ─────────────────
-auth_users = st.secrets.get("auth", {}).get("users", {})
-
-credentials = {"usernames": {}}
-USER_ROLES = {}
-
-for username, user_data in auth_users.items():
-    credentials["usernames"][username] = {
-        "email": user_data["email"],
-        "name": user_data["name"],
-        "password": stauth.Hasher.hash(user_data["password"]),
-    }
-    USER_ROLES[username] = user_data.get("role", "staff")
-
-authenticator = stauth.Authenticate(
-    credentials=credentials,
-    cookie_name="inventory_auth",
-    cookie_key="inventory_secret_key_2024",
-    cookie_expiry_days=7,
-)
+# ── Authentication helpers ─────────────────────────────────────────
+def load_users():
+    """Load users from secrets.toml"""
+    auth_users = st.secrets.get("auth", {}).get("users", {})
+    users = {}
+    for username, data in auth_users.items():
+        users[username] = {
+            "name": data["name"],
+            "email": data["email"],
+            "password": data["password"],
+            "role": data.get("role", "staff"),
+        }
+    return users
 
 
-# ── Login ──────────────────────────────────────────────────────────
-if not st.session_state.get("authentication_status"):
-    # Login page — centered card layout
-    st.markdown("""
-    <style>
-        /* Login form card — centered, wider */
-        [data-testid="stForm"] {
-            max-width: 480px !important;
-            margin: 0 auto !important;
-            background: #1A1D23 !important;
-            border: 1px solid #444 !important;
-            border-radius: 12px !important;
-            padding: 2rem 2.5rem !important;
-        }
-        /* Hide default "Login" header from authenticator */
-        [data-testid="stForm"] h2,
-        [data-testid="stForm"] h1,
-        [data-testid="stForm"] h3 {
-            display: none !important;
-        }
-        /* Force ALL elements inside the form to full width */
-        [data-testid="stForm"] > div,
-        [data-testid="stForm"] [data-testid="stTextInput"],
-        [data-testid="stForm"] [data-testid="stTextInput"] > div,
-        [data-testid="stForm"] [data-testid="stTextInput"] > div > div,
-        [data-testid="stForm"] [data-baseweb="input"],
-        [data-testid="stForm"] .stTextInput,
-        [data-testid="stForm"] .stTextInput > div,
-        [data-testid="stForm"] .stButton {
-            width: 100% !important;
-            min-width: 100% !important;
-        }
-        /* Input styling */
-        [data-testid="stForm"] [data-baseweb="input"] {
-            border: 1px solid #555 !important;
-            border-radius: 6px !important;
-            background: #252830 !important;
-        }
-        [data-testid="stForm"] input {
-            padding: 0.75rem !important;
-            font-size: 1rem !important;
-            width: 100% !important;
-        }
-        [data-testid="stForm"] [data-baseweb="input"]:focus-within {
-            border-color: #FF6B35 !important;
-            box-shadow: 0 0 0 1px #FF6B35 !important;
-        }
-        /* Login button */
-        [data-testid="stForm"] .stButton > button {
-            width: 100% !important;
-            background: #FF6B35 !important;
-            color: white !important;
-            border: none !important;
-            padding: 0.75rem !important;
-            font-size: 1.05rem !important;
-            font-weight: 600 !important;
-            margin-top: 0.5rem !important;
-            border-radius: 8px !important;
-        }
-        [data-testid="stForm"] .stButton > button:hover {
-            background: #e55a28 !important;
-        }
-        /* Title and subtitle */
-        .login-title {
-            text-align: center;
-            margin-top: 12vh;
-            margin-bottom: 0.25rem;
-        }
-        .login-title h1 {
-            font-size: 2rem;
-            font-weight: 700;
-            color: #FF6B35;
-            margin-bottom: 0;
-        }
-        .login-subtitle {
-            text-align: center;
-            color: #888;
-            font-size: 0.95rem;
-            margin-bottom: 2rem;
-        }
-    </style>
-    <div class="login-title"><h1>Inventory System</h1></div>
-    <div class="login-subtitle">Enter your credentials to continue</div>
-    """, unsafe_allow_html=True)
+def verify_password(plain_password, stored_password):
+    """Check plain text password against stored password."""
+    return plain_password == stored_password
 
-    try:
-        authenticator.login()
-    except Exception as e:
-        st.error(f"Authentication error: {e}")
 
-    if st.session_state.get("authentication_status") is False:
-        st.markdown('<p style="text-align:center; color:#ff4b4b; margin-top:1rem;">Invalid username or password.</p>', unsafe_allow_html=True)
+def do_logout():
+    """Clear session state for logout."""
+    st.session_state["logged_in"] = False
+    st.session_state["username"] = ""
+    st.session_state["name"] = ""
+    st.session_state["role"] = ""
 
+
+# ── Initialize session state ──────────────────────────────────────
+if "logged_in" not in st.session_state:
+    st.session_state["logged_in"] = False
+    st.session_state["username"] = ""
+    st.session_state["name"] = ""
+    st.session_state["role"] = ""
+
+
+# ── Login Page ────────────────────────────────────────────────────
+if not st.session_state["logged_in"]:
+    # Spacer to push content toward center
+    st.markdown("")
+    st.markdown("")
+    st.markdown("")
+
+    # Centered layout using columns
+    col_left, col_center, col_right = st.columns([1, 1.5, 1])
+
+    with col_center:
+        st.markdown(
+            '<h1 style="text-align:center; color:#FF6B35; font-size:2rem; '
+            'margin-bottom:0.25rem;">Inventory System</h1>',
+            unsafe_allow_html=True,
+        )
+        st.markdown(
+            '<p style="text-align:center; color:#888; margin-bottom:2rem;">'
+            'Enter your credentials to continue</p>',
+            unsafe_allow_html=True,
+        )
+
+        # Login form using native Streamlit inputs
+        with st.form("login_form"):
+            username_input = st.text_input("Username", placeholder="Enter username")
+            password_input = st.text_input(
+                "Password", type="password", placeholder="Enter password"
+            )
+            st.markdown("")
+            login_btn = st.form_submit_button(
+                "Login", use_container_width=True, type="primary"
+            )
+
+        if login_btn:
+            users = load_users()
+            if username_input in users and verify_password(
+                password_input, users[username_input]["password"]
+            ):
+                st.session_state["logged_in"] = True
+                st.session_state["username"] = username_input
+                st.session_state["name"] = users[username_input]["name"]
+                st.session_state["role"] = users[username_input]["role"]
+                st.rerun()
+            else:
+                st.error("Invalid username or password.")
+
+# ── Main App (Authenticated) ──────────────────────────────────────
 else:
-    username = st.session_state.get("username", "")
-    name = st.session_state.get("name", "")
-    role = USER_ROLES.get(username, "staff")
+    username = st.session_state["username"]
+    name = st.session_state["name"]
+    role = st.session_state["role"]
 
     # ── Top Bar ────────────────────────────────────────────────
     top_left, top_right = st.columns([4, 1])
     with top_left:
-        st.markdown(f'<div class="top-bar-left">Inventory System</div>', unsafe_allow_html=True)
+        st.markdown(
+            '<div class="top-bar-left">Inventory System</div>',
+            unsafe_allow_html=True,
+        )
     with top_right:
         col_name, col_logout = st.columns([2, 1])
         with col_name:
-            st.markdown(f'<div class="top-bar-right">{name} ({role.upper()})</div>', unsafe_allow_html=True)
+            st.markdown(
+                f'<div class="top-bar-right">{name} ({role.upper()})</div>',
+                unsafe_allow_html=True,
+            )
         with col_logout:
-            authenticator.logout("Logout")
+            if st.button("Logout"):
+                do_logout()
+                st.rerun()
 
     # ── Tab Navigation ─────────────────────────────────────────
     if role == "admin":
